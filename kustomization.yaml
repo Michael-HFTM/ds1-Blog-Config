@@ -1,0 +1,12 @@
+# Entry point for ArgoCD (path "."): manifests and realm in k8s/
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: blog-app
+resources:
+  - k8s/mysql.yaml
+  - k8s/keycloak.yaml
+  - k8s/backend.yaml
+configMapGenerator:
+  - name: keycloak-realm
+    files:
+      - k8s/blog-realm.json

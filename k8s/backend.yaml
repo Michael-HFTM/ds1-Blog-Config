@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: blog-backend
+  labels:
+    app: blog-backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: blog-backend
+  template:
+    metadata:
+      labels:
+        app: blog-backend
+    spec:
+      initContainers:
+        # Replaces depends_on from docker-compose.yml: wait for MySQL and Keycloak
+        - name: wait-for-deps
+          image: busybox:1.37
+          command: ["sh", "-c", "until nc -z blog-mysql 3306 && nc -z keycloak 8180; do echo waiting; sleep 3; done"]
+      containers:
+        - name: blog-backend
+          image: ghcr.io/michael-hftm/blog-backend:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+          env:
+            - name: QUARKUS_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: blog-secrets
+                  key: QUARKUS_DATASOURCE_PASSWORD
+            - name: QUARKUS_OIDC_CREDENTIALS_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: blog-secrets
+                  key: QUARKUS_OIDC_CREDENTIALS_SECRET
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests:
+              memory: 256Mi
+              cpu: 100m
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: blog-backend
+spec:
+  selector:
+    app: blog-backend
+  ports:
+    - port: 8080
+      targetPort: 8080
